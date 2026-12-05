@@ -51,6 +51,23 @@ class TestAPI(unittest.TestCase):
         self.assertFalse(body["is_real_model"])  # fallback engine in tests
         self.assertIsNotNone(body["warning"])
 
+    def test_oversized_upload_rejected(self):
+        from unittest.mock import patch
+        with patch("backend.config.MAX_UPLOAD_SIZE_BYTES", 16):
+            for endpoint in ("/predict", "/analyze"):
+                with self.subTest(endpoint=endpoint):
+                    files = {"file": ("large.jpg", b"x" * 17, "image/jpeg")}
+                    response = self.client.post(endpoint, files=files)
+                    self.assertEqual(response.status_code, 400)
+
+    def test_detector_initialization_failure_is_handled(self):
+        from unittest.mock import patch
+        with patch("backend.routers.predict.get_detector", side_effect=RuntimeError("unavailable")):
+            files = {"file": ("test.jpg", self._synthetic_jpeg(), "image/jpeg")}
+            response = self.client.post("/predict", files=files)
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn("unavailable", response.text)
+
     def test_predict_rejects_empty_upload(self):
         files = {"file": ("empty.jpg", b"", "image/jpeg")}
         r = self.client.post("/predict", files=files)
