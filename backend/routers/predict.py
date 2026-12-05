@@ -18,7 +18,7 @@ router = APIRouter(tags=["inference"])
 
 @router.post("/predict", response_model=schemas.PredictResponse)
 async def predict(file: UploadFile = File(...)):
-    data = await file.read()
+    data = await file.read(config.MAX_UPLOAD_SIZE_BYTES + 1)
 
     try:
         preprocess.validate_upload(data, file.filename or "", file.content_type or "")
@@ -28,10 +28,9 @@ async def predict(file: UploadFile = File(...)):
 
     stats = preprocess.compute_image_stats(image_bgr, file.content_type or "unknown")
 
-    detector = get_detector()
-
     t0 = time.perf_counter()
     try:
+        detector = get_detector()
         detections = detector.predict(image_bgr)
     except Exception as exc:  # noqa: broad -- never leak internals to the client
         logger.exception("Inference failed")
@@ -65,7 +64,7 @@ async def predict(file: UploadFile = File(...)):
 @router.post("/analyze", response_model=schemas.AnalyzeResponse)
 async def analyze(file: UploadFile = File(...)):
     """Lightweight endpoint: image stats only, no model inference."""
-    data = await file.read()
+    data = await file.read(config.MAX_UPLOAD_SIZE_BYTES + 1)
 
     try:
         preprocess.validate_upload(data, file.filename or "", file.content_type or "")
