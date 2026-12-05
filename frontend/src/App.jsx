@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import UploadZone from "./components/UploadZone";
 import WebcamCapture from "./components/WebcamCapture";
@@ -12,18 +12,24 @@ export default function App() {
   const [error, setError] = useState(null);
   const [mode, setMode] = useState("upload"); // "upload" | "webcam"
 
+  const requestId = useRef(0);
+  useEffect(() => () => {
+    if (originalUrl) URL.revokeObjectURL(originalUrl);
+  }, [originalUrl]);
+
   const runPrediction = async (file) => {
+    const id = ++requestId.current;
     setError(null);
     setResult(null);
     setOriginalUrl(URL.createObjectURL(file));
     setLoading(true);
     try {
       const data = await api.predict(file);
-      setResult(data);
+      if (id === requestId.current) setResult(data);
     } catch (err) {
-      setError(err?.response?.data?.detail || "Prediction failed. Please try a different image.");
+      if (id === requestId.current) setError(err?.response?.data?.detail || "Prediction failed. Please try a different image.");
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   };
 
